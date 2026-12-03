@@ -376,15 +376,15 @@ html.bix .card .ix.r{color:#c1272d}
   <div class="ov" id="ovHome"><div class="panel" id="homeBody"></div></div>
 
   <div class="ov" id="ovRegister"><div class="panel">
-    <h2>Save your score</h2>
-    <p>Enter your details once to keep your scores safe across phones, appear on the ladder, and make sure a challenge you\'ve already played can\'t be replayed for a better score.</p>
+    <h2 id="regTitle">Save your score</h2>
+    <p id="regIntro">Enter your details once to keep your scores safe across phones, appear on the ladder, and make sure a challenge you've already played can't be replayed for a better score.</p>
     <label class="f" for="regName">Your name</label>
     <input type="text" id="regName" maxlength="24" autocomplete="off">
     <label class="f" for="regTown">Your town</label>
     <input type="text" id="regTown" maxlength="24" autocomplete="off">
     <label class="f" for="regEmail">Your email</label>
     <input type="text" id="regEmail" maxlength="60" autocomplete="off" inputmode="email">
-    <p class="muted" style="font-size:12px">On the ladder you\'ll appear as your first name and last initial, with your town -- for example "Mike S, London".</p>
+    <p class="muted" style="font-size:12px">On the ladder you'll appear as your first name and last initial, with your town, for example "Mike S, London". Your email is never shown.</p>
     <p id="regMsg" class="muted" style="font-size:13px;min-height:1.3em"></p>
     <div class="acts"><button class="btn primary" id="regSave">Save</button><button class="btn" id="regSkip">Not now</button></div>
   </div></div>
@@ -542,7 +542,7 @@ var NAMES={N:'North',E:'East',S:'South',W:'West'};
 var RNAME={11:'J',12:'Q',13:'K',14:'A'};
 
 /* Game rules */
-var BUILD='2026-11-24 a';       // shown in Settings so you can tell which version a phone is running
+var BUILD='2026-12-03 a';       // shown in Settings so you can tell which version a phone is running
 var GATE_URL='';               // NOT YET LIVE: once the bridgescorer.com sign-up gate page exists, set its URL here and challenge links will route through it first, instead of straight into the app as they do now.
 var RESULTS_URL='https://script.google.com/macros/s/AKfycbzQ3emQW0yoTcjrUt6OaGjP9EeiUFtx-AoohDgiu1wkqCNwYdeenqMKbPPNAUkHJd-Z9Q/exec'; // LIVE
 var MAX_ATT=3;
@@ -1306,6 +1306,7 @@ function canGoBack(){ return !!(LESSON_BACK||history.length>1||document.referrer
 function lessonBack(){ if(LESSON_BACK) location.href=LESSON_BACK; else if(history.length>1) history.back(); else location.href=document.referrer; }
 function start(m){
   if(m==='challenge'&&(isDone(HAND.id)||!canPlay(HAND.id))){ toReady(); return; }
+  if(m==='challenge'&&needsRegistration(HAND.id)){ showRegisterForm(function(){ start(m); },'required',function(){ render(); }); return; }
   mode=m; newGame(); phase='play';
   if(m==='challenge'){ attempt=attemptsUsed(HAND.id)+1; startClock(); el.clock.textContent='0:00'; }
   else { running=false; el.clock.textContent=''; }
@@ -1345,7 +1346,7 @@ function refreshHomeConn(){
   var note=$('homeConnNote');
   if(!note) return;
   if(!RESULTS_URL){ note.textContent='Not switched on yet. Coming soon.'; return; }
-  if(!p){ note.textContent='Finish a challenge to save your scores online.'; return; }
+  if(!p){ note.textContent='Your scores are not on the Top Ten yet. Add your name in Settings, or after your next hand.'; return; }
   if(!on){ note.textContent='You are offline. '+(pend?pend+' result'+(pend===1?'':'s')+' saved on this phone, ready to send.':'Everything is up to date on this phone.'); return; }
   note.textContent=pend?('Sending '+pend+' saved result'+(pend===1?'':'s')+'...'):'Up to date as '+p.name+'.';
 }
@@ -1382,24 +1383,75 @@ function abandonIfNeeded(){
   }
 }
 function leaveHand(){ el.menu.classList.remove('open'); abandonIfNeeded(); toReady(); }
-function showRegisterForm(after){
+/* (3 Dec) Registration, with more encouragement:
+   - after EVERY finished challenge hand, an unregistered player is asked again (no permanent "skip");
+   - from Challenge 2 on (declarer and defence), a name and email are needed before a scored hand starts.
+     Challenge 1, lessons, practice and a friend's invite stay open to everyone.
+   mode: 'score' (after a finished hand), 'required' (before Challenge 2+), or nothing (Settings). */
+function showRegisterForm(after,how,back){
   var p=getPlayer();
-  $('regMsg').textContent=''; $('regName').value=p?p.name:load('name',''); $('regTown').value=p?(p.town||''):''; $('regEmail').value=p?p.email:'';
+  $('regMsg').textContent='';
+  $('regName').value=p?p.name:(load('name','')||load('licName',''));
+  $('regTown').value=p?(p.town||''):'';
+  $('regEmail').value=p?p.email:load('licEmail','');
+  var T=$('regTitle'), I=$('regIntro'), K=$('regSkip');
+  if(how==='required'){
+    T.textContent='Add your name to keep playing';
+    I.textContent='Challenge 1 is open to everyone. From Challenge 2 on, every score goes on the monthly Top Ten, so we need your name and email first. It takes a moment, it\'s free, and you only do it once.';
+    K.textContent='Back';
+  } else if(how==='score'){
+    T.textContent='Put this score on the Top Ten';
+    I.textContent='Your score is not saved yet. Add your name and email once and every finished hand goes on the monthly Top Ten, your scores are kept safe across phones, and nobody can replay a finished hand for a better score.';
+    K.textContent='Not now (score not counted)';
+  } else {
+    T.textContent='Save your score';
+    I.textContent='Enter your details once to keep your scores safe across phones, appear on the ladder, and make sure a challenge you\'ve already played can\'t be replayed for a better score.';
+    K.textContent='Not now';
+  }
   $('ovRegister').classList.add('show');
   $('regSave').onclick=function(){
     var nm=$('regName').value.trim(), tn=$('regTown').value.trim(), em=$('regEmail').value.trim();
-    if(!nm||!em||em.indexOf('@')<0){ $('regMsg').textContent='Please enter your name and a valid email.'; return; }
+    if(!nm||nm.length<2){ $('regMsg').textContent='Please enter your name.'; return; }
+    var chk=checkEmail(em);
+    if(chk.bad){ $('regMsg').textContent=chk.bad; return; }
+    if(chk.fix&&$('regEmail').dataset.offered!==chk.fix){ $('regEmail').dataset.offered=chk.fix; $('regMsg').innerHTML='Did you mean <b>'+esc(chk.fix)+'</b>? <a href="#" id="regFix">Yes, use that</a>, or tap Save again to keep yours.'; $('regFix').onclick=function(e){ e.preventDefault(); $('regEmail').value=chk.fix; $('regMsg').textContent=''; }; return; }
+    em=em.toLowerCase();
     save('name',nm); savePlayer(nm,em,tn); save('regSkipped','');
     submitSequential(Object.keys(RES).filter(isDone));
     $('ovRegister').classList.remove('show');
     syncPlayer(function(){ if(after) after(); else render(); });
   };
-  $('regSkip').onclick=function(){ save('regSkipped','1'); $('ovRegister').classList.remove('show'); if(after) after(); };
+  K.onclick=function(){
+    $('ovRegister').classList.remove('show');
+    if(how==='required'){ if(back) back(); return; }
+    if(after) after();
+  };
+}
+/* (3 Dec) Sensible email check before registering: proper shape, no throwaway or test domains,
+   and a "did you mean" for common typos (gmial.com, hotmail.con ...). It can't prove an address is real. */
+function checkEmail(em){
+  em=(em||'').trim().toLowerCase();
+  if(!/^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(em)||/\.\.|^\.|\.@|@-/.test(em)) return {bad:'That email address doesn\'t look right. Please check it.'};
+  var dom=em.split('@')[1], user=em.split('@')[0];
+  var junk=['example.com','example.org','example.net','test.com','email.com','mailinator.com','guerrillamail.com','10minutemail.com','tempmail.com','temp-mail.org','yopmail.com','trashmail.com','sharklasers.com','dispostable.com','fakeinbox.com','getnada.com','maildrop.cc','throwawaymail.com','mailchuwee.com'];
+  if(junk.indexOf(dom)>=0||/^(test|asdf|qwerty|abc|xxx|none|no|nobody|noreply|fake)\d*$/.test(user)) return {bad:'Please use your real email address: it is how we send prizes to Top Ten winners.'};
+  var fixes={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gmail.cm':'gmail.com','gnail.com':'gmail.com','gmaill.com':'gmail.com','googlemail.co':'googlemail.com',
+    'hotmial.com':'hotmail.com','hotmai.com':'hotmail.com','hotmail.con':'hotmail.com','hotmail.co':'hotmail.com','hotmal.com':'hotmail.com','hotmail.co.uk.com':'hotmail.co.uk',
+    'yaho.com':'yahoo.com','yahooo.com':'yahoo.com','yahoo.con':'yahoo.com','yahoo.co':'yahoo.com','outlok.com':'outlook.com','outlook.con':'outlook.com','outloo.com':'outlook.com',
+    'iclod.com':'icloud.com','icloud.con':'icloud.com','btinternet.co':'btinternet.com','btinternet.con':'btinternet.com','aol.con':'aol.com','comcast.con':'comcast.net','sky.con':'sky.com'};
+  if(fixes[dom]) return {fix:user+'@'+fixes[dom]};
+  if(/\.con$|\.cmo$|\.vom$/.test(dom)) return {fix:user+'@'+dom.replace(/\.(con|cmo|vom)$/,'.com')};
+  return {};
 }
 function offerRegistration(after){
   if(getPlayer()){ if(after) after(); return; }
-  if(load('regSkipped','')==='1'){ if(after) after(); return; }
-  showRegisterForm(after);
+  showRegisterForm(after,'score');
+}
+/* a scored hand outside Challenge 1 needs a registered player (lessons, practice and invites excepted) */
+function needsRegistration(id){
+  if(getPlayer()||inLesson()) return false;
+  if(incoming&&incoming.set&&setStart(id)===incoming.set) return false;
+  return setStart(id)!==(isDefId(id)?DFIRST_ID:FIRST_ID);
 }
 var ladderSid=null;
 function fetchLadder(sid,cb){
@@ -1680,8 +1732,13 @@ function showInvite(){
   el.menu.classList.remove('open');
   $('ovInvite').classList.add('show');
 }
+var regAskedFor=null;
 function afterHand(){
   var sid=setStart(HAND.id);
+  if(mode==='challenge'&&resultData&&resultData.done&&!getPlayer()&&regAskedFor!==HAND.id&&!inLesson()){
+    regAskedFor=HAND.id; closeAll();
+    showRegisterForm(afterHand,'score'); return;
+  }
   if(mode==='challenge'&&resultData){
     if(!resultData.done){
       // "Try again": replay this exact hand. Don't let some other, unrelated
@@ -1691,7 +1748,7 @@ function afterHand(){
     }
     if(setPending(sid)){
       save('setSeen'+sid,'1'); closeAll();
-      offerRegistration(function(){ showSet(sid); });
+      showSet(sid);
       return;
     }
     // "Next hand": move on within THIS challenge first, if it still has an
