@@ -109,6 +109,8 @@ body{background:var(--bg);color:var(--panel-ink);font-family:-apple-system,"Sego
 .mbtn:disabled{opacity:.4;cursor:default}
 .mbtn small{font-weight:500;opacity:.7;font-size:11px}
 #menuBtn{display:none}
+#concedeBtn{display:none}
+#concedeBtn[hidden]{display:none!important}
 .mbtn:focus-visible,.btn:focus-visible,.card:focus-visible,a.btn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 #aucBtn{display:none}
 @media (max-width:900px),(max-height:520px){
@@ -126,6 +128,9 @@ body{background:var(--bg);color:var(--panel-ink);font-family:-apple-system,"Sego
   #side.inplay #auction{display:none}
   #side.inplay #aucBtn{display:flex}
   #side.inplay.aucopen #auction{display:block}
+  #concedeBtn{display:flex;margin-top:auto;min-height:36px;width:calc(100% - 44px);justify-content:center;border-color:rgba(214,173,85,.6);color:var(--brass)}
+  #concedeBtn:not([hidden])+#menuBtn{margin-top:0}
+  #mConcede{display:none!important}
   #menuBtn{display:flex;margin-top:auto;min-height:36px;width:calc(100% - 44px)}
   #quitBtn{top:auto;bottom:8px;right:10px}
   #menu{display:none;margin-top:0}
@@ -326,6 +331,7 @@ html.bix .card .ix.r{color:#c1272d}
       <div id="lastTrick" hidden style="font-size:13px;line-height:1.35;margin-top:6px;opacity:.9"></div>
       <div id="demoCtl" hidden><button class="btn" id="dPause">Pause</button><button class="btn" id="dStep">Step</button><button class="btn" id="dStop">Stop</button></div>
     </div>
+    <button class="mbtn" id="concedeBtn" hidden>Concede</button>
     <button class="mbtn" id="menuBtn" aria-expanded="false">Menu</button>
     <nav id="menu" aria-label="Menu">
       <button class="mbtn" id="mUndo">Undo <small>practice</small></button>
@@ -549,7 +555,7 @@ var NAMES={N:'North',E:'East',S:'South',W:'West'};
 var RNAME={11:'J',12:'Q',13:'K',14:'A'};
 
 /* Game rules */
-var BUILD='2026-12-04 a';       // shown in Settings so you can tell which version a phone is running
+var BUILD='2026-12-04 b';       // shown in Settings so you can tell which version a phone is running
 var GATE_URL='';               // NOT YET LIVE: once the bridgescorer.com sign-up gate page exists, set its URL here and challenge links will route through it first, instead of straight into the app as they do now.
 var RESULTS_URL='https://script.google.com/macros/s/AKfycbzQ3emQW0yoTcjrUt6OaGjP9EeiUFtx-AoohDgiu1wkqCNwYdeenqMKbPPNAUkHJd-Z9Q/exec'; // LIVE
 var MAX_ATT=3;
@@ -1686,7 +1692,7 @@ function render(){
   $('demoCtl').hidden=!(mode==='demo'&&phase==='play');
   $('dPause').textContent=demoPaused?'Resume':'Pause';
   el.undo.hidden=!(mode==='practice'&&phase!=='ready');
-  $('mConcede').hidden=!canConcede();
+  $('mConcede').hidden=!canConcede(); $('concedeBtn').hidden=!canConcede();
   $('lessonBtns').style.display=(inLesson()&&mode==='practice'&&phase==='play')?'flex':'none';
   $('takeBackBtn').disabled=!(mode==='practice'&&phase==='play'&&!pending&&G.history.length);
   if(!inLesson()||phase!=='play'){ $('lessonHint').hidden=true; $('lessonTrap').hidden=true; }
@@ -1974,6 +1980,7 @@ function concede(){
   finish();
 }
 $('mConcede').onclick=askConcede;
+$('concedeBtn').onclick=askConcede;
 $('concedeYes').onclick=concede;
 
 $('mInvite').onclick=showInvite;
