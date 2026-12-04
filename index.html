@@ -329,6 +329,7 @@ html.bix .card .ix.r{color:#c1272d}
     <button class="mbtn" id="menuBtn" aria-expanded="false">Menu</button>
     <nav id="menu" aria-label="Menu">
       <button class="mbtn" id="mUndo">Undo <small>practice</small></button>
+      <button class="mbtn" id="mConcede" hidden>Concede <small>the rest</small></button>
       <button class="mbtn" id="mHome">Home</button>
       <button class="mbtn" id="mHands">My hands</button>
       <button class="mbtn" id="mDef" hidden>Defence Challenge</button>
@@ -365,6 +366,12 @@ html.bix .card .ix.r{color:#c1272d}
     <label class="f" for="invName">Your name (shown in the email)</label>
     <input type="text" id="invName" maxlength="24" autocomplete="off">
     <div class="acts"><a class="btn primary" id="invMail" href="#">Open email</a><button class="btn" id="invCopy">Copy message</button><button class="btn" id="invShare" hidden>Share…</button><button class="btn" data-close="ovInvite">Close</button></div>
+  </div></div>
+
+  <div class="ov" id="ovConcede"><div class="panel">
+    <h2>Concede the rest?</h2>
+    <p id="concedeText"></p>
+    <div class="acts"><button class="btn primary" data-close="ovConcede">Keep playing</button><button class="btn" id="concedeYes">Concede</button></div>
   </div></div>
 
   <div class="ov" id="ovQuit"><div class="panel">
@@ -542,7 +549,7 @@ var NAMES={N:'North',E:'East',S:'South',W:'West'};
 var RNAME={11:'J',12:'Q',13:'K',14:'A'};
 
 /* Game rules */
-var BUILD='2026-12-03 a';       // shown in Settings so you can tell which version a phone is running
+var BUILD='2026-12-04 a';       // shown in Settings so you can tell which version a phone is running
 var GATE_URL='';               // NOT YET LIVE: once the bridgescorer.com sign-up gate page exists, set its URL here and challenge links will route through it first, instead of straight into the app as they do now.
 var RESULTS_URL='https://script.google.com/macros/s/AKfycbzQ3emQW0yoTcjrUt6OaGjP9EeiUFtx-AoohDgiu1wkqCNwYdeenqMKbPPNAUkHJd-Z9Q/exec'; // LIVE
 var MAX_ATT=3;
@@ -1179,7 +1186,7 @@ function startDefDemo(id){
 function defResultText(){ var u=HAND.need-G.won.ns; return u>0?contractText()+' down '+u:contractText()+' made'+(u<0?' +'+(-u):''); }
 function showDefResult(){
   var r=resultData,ch=mode==='challenge',id=HAND.id,dneed=14-HAND.need;
-  var left='<h2>'+(r.beat?'Well defended! ':'')+esc(defResultText())+'</h2><p>'+handLabel(id)+': the defence took '+r.ew+' of 13 tricks; it needed '+dneed+' to beat '+esc(contractText())+'.</p>',right='';
+  var left='<h2>'+(r.beat?'Well defended! ':'')+esc(defResultText())+(G&&G.conceded?' (conceded)':'')+'</h2><p>'+handLabel(id)+': the defence took '+r.ew+' of 13 tricks; it needed '+dneed+' to beat '+esc(contractText())+'.</p>',right='';
   if(ch){
     var b=bestOf(id),remain=MAX_ATT-attemptsUsed(id),extra=r.beat?r.under-1:0;
     left+='<div class="pts">'+r.pts+'<small>points</small></div>'+
@@ -1679,6 +1686,7 @@ function render(){
   $('demoCtl').hidden=!(mode==='demo'&&phase==='play');
   $('dPause').textContent=demoPaused?'Resume':'Pause';
   el.undo.hidden=!(mode==='practice'&&phase!=='ready');
+  $('mConcede').hidden=!canConcede();
   $('lessonBtns').style.display=(inLesson()&&mode==='practice'&&phase==='play')?'flex':'none';
   $('takeBackBtn').disabled=!(mode==='practice'&&phase==='play'&&!pending&&G.history.length);
   if(!inLesson()||phase!=='play'){ $('lessonHint').hidden=true; $('lessonTrap').hidden=true; }
@@ -1686,7 +1694,7 @@ function render(){
 }
 
 /* ---------- overlays / messages ---------- */
-function closeAll(){['ovSettings','ovInvite','ovResult','ovQuit','ovSet','ovHands','ovPay','ovIntro','ovWhy','ovHome','ovReport','ovRegister','ovLadder','ovSupport'].forEach(function(i){$(i).classList.remove('show');});el.menu.classList.remove('open');$('menuBtn').setAttribute('aria-expanded','false');}
+function closeAll(){['ovConcede','ovSettings','ovInvite','ovResult','ovQuit','ovSet','ovHands','ovPay','ovIntro','ovWhy','ovHome','ovReport','ovRegister','ovLadder','ovSupport'].forEach(function(i){$(i).classList.remove('show');});el.menu.classList.remove('open');$('menuBtn').setAttribute('aria-expanded','false');}
 function baseUrl(){return location.href.split('#')[0].split('?')[0];}
 function linkBase(){return GATE_URL||baseUrl();}
 function buildInvite(name){
@@ -1789,6 +1797,7 @@ function wireCoach(h){
 function showResult(){
   var r=resultData,ch=mode==='challenge',id=HAND.id;
   var title=r.made?contractText()+' made'+(r.diff?' +'+r.diff:''):contractText()+' down '+(-r.diff);
+  if(G&&G.conceded) title+=' (conceded)';
   var left='<h2>'+esc(title)+'</h2><p>'+(HAND.lesson?'Lesson '+HAND.lesson:'Hand '+id)+': you won '+r.tricks+' of 13 tricks; the contract needed '+HAND.need+'.</p>',right='';
   if(ch){
     var b=bestOf(id),remain=MAX_ATT-attemptsUsed(id);
@@ -1941,6 +1950,32 @@ $('hintBtn').onclick=lessonHint;
 $('takeBackBtn').onclick=function(){ $('lessonHint').hidden=true; $('lessonTrap').hidden=true; undo(); };
 $('hintClose').onclick=function(){ $('lessonHint').hidden=true; };
 $('mUndo').onclick=function(){el.menu.classList.remove('open');undo();};
+/* (4 Dec) Concede: when the contract is clearly lost (or, in defence, clearly made), give the other
+   side all the remaining tricks, as at the table, and go straight to the result and the next attempt.
+   In a challenge it counts as an attempt, scored on the tricks actually taken. Not in lessons or demos. */
+function canConcede(){ return phase==='play'&&!!G&&!G.finished&&(mode==='challenge'||mode==='practice')&&!inLesson(); }
+function askConcede(){
+  if(!canConcede()) return;
+  el.menu.classList.remove('open');
+  var t=DEF?'Give declarer all the remaining tricks? The contract makes.':'Give the defenders all the remaining tricks? Your contract goes down.';
+  if(mode==='challenge') t+=' This counts as one of your '+MAX_ATT+' attempts.';
+  else t+=' (Practice: nothing is scored.)';
+  $('concedeText').textContent=t; $('ovConcede').classList.add('show');
+}
+function concede(){
+  $('ovConcede').classList.remove('show');
+  if(!canConcede()) return;
+  token++; if(pending){ if(pending.h&&pending.h.cancel) pending.h.cancel(); if(pending.wait) holdClock(false); } pending=null; selected=null;
+  if(mode==='challenge'&&!G.counted){ G.counted=true; }
+  var left=14-G.trickNo;                           // the trick in progress and every one after it
+  if(DEF) G.won.ns+=left; else G.won.ew+=left;
+  ['N','E','S','W'].forEach(function(p){ G.hands[p]=[]; });
+  G.trick=[]; G.ledSuit=null; G.turn=null; G.trickNo=14; G.conceded=true;
+  finish();
+}
+$('mConcede').onclick=askConcede;
+$('concedeYes').onclick=concede;
+
 $('mInvite').onclick=showInvite;
 $('mLadder').onclick=function(){ el.menu.classList.remove('open'); showLadder(setStart(HAND?HAND.id:FIRST_ID)); };
 function openSettings(){
