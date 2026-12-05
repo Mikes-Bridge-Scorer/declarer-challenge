@@ -86,6 +86,8 @@ body{background:var(--bg);color:var(--panel-ink);font-family:-apple-system,"Sego
 .readybox .acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .readybox .cap{font-size:12px;opacity:.8;margin-top:8px}
 .readybox .chal{font-size:13px;color:var(--brass);font-weight:600;margin-bottom:8px}
+.xmas{background:#1f5a3f;color:#fff6dd;border:1px solid #d6ad55;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:14px;line-height:1.4}
+.xmas b{color:#f3d58a}
 #center.ready #trick{display:none}
 #center.ready{position:relative;z-index:5}
 #center.ready .readybox{display:block}
@@ -436,7 +438,8 @@ html.bix .card .ix.r{color:#c1272d}
   </div></div>
 
   <div class="ov" id="ovPay"><div class="panel">
-    <h2>Unlock more hands</h2>
+    <h2 id="payTitle">Unlock more hands</h2>
+    <p id="payXmas" hidden style="margin:-4px 0 10px">We hope you enjoyed the Christmas open house! Join free below (just your name and email) and every challenge stays open to you for a whole year.</p>
     <div id="joinBox" style="background:#eef7f1;border:2px solid #0f4d3a;border-radius:10px;padding:10px 12px;margin:0 0 12px">
      <div id="joinDone" hidden>
       <p style="margin:0 0 6px;font-size:1.1em"><b>You're in! Welcome to Bridge at Sea.</b></p>
@@ -555,7 +558,7 @@ var NAMES={N:'North',E:'East',S:'South',W:'West'};
 var RNAME={11:'J',12:'Q',13:'K',14:'A'};
 
 /* Game rules */
-var BUILD='2026-12-04 b';       // shown in Settings so you can tell which version a phone is running
+var BUILD='2026-12-05 a';       // shown in Settings so you can tell which version a phone is running
 var GATE_URL='';               // NOT YET LIVE: once the bridgescorer.com sign-up gate page exists, set its URL here and challenge links will route through it first, instead of straight into the app as they do now.
 var RESULTS_URL='https://script.google.com/macros/s/AKfycbzQ3emQW0yoTcjrUt6OaGjP9EeiUFtx-AoohDgiu1wkqCNwYdeenqMKbPPNAUkHJd-Z9Q/exec'; // LIVE
 var MAX_ATT=3;
@@ -982,7 +985,14 @@ function showSupport(){
   $('supCoffee').href=LICENSE.coffeeUrl; $('supAnnual').href=LICENSE.annualUrl; $('supLife').href=LICENSE.lifeUrl;
   el.menu.classList.remove('open'); $('ovSupport').classList.add('show');
 }
-function canPlay(id){return (isDefId(id)?id<=DFREE_MAX:id<=FREE_MAX)||licStatus().ok||!!(incoming&&incoming.set&&setStart(id)===incoming.set);}
+/* (5 Dec) Christmas open house: every challenge free for everyone from 20 Dec 2026 to 6 Jan 2027
+   (the phone's own date). Switches itself on and off; nothing to do on the day. Registration from
+   Challenge 2 still applies, so every Christmas player goes on the Top Ten. */
+var XMAS={from:new Date(2026,11,20).getTime(), to:new Date(2027,0,7).getTime(), after:new Date(2027,1,1).getTime()};
+function xmasOpen(){ var n=Date.now(); return n>=XMAS.from&&n<XMAS.to; }
+function xmasJustEnded(){ var n=Date.now(); return n>=XMAS.to&&n<XMAS.after; }
+var XMAS_BANNER='<div class="xmas">&#127876; <b>Christmas gift:</b> every challenge is free for everyone until 6 January. Enjoy!</div>';
+function canPlay(id){return (isDefId(id)?id<=DFREE_MAX:id<=FREE_MAX)||licStatus().ok||xmasOpen()||!!(incoming&&incoming.set&&setStart(id)===incoming.set);}
 /* Unlocking always works offline first (this device saves the licence immediately, so a
    cruise-ship-wifi buyer isn't blocked). The email+code is also reported to the server in the
    background -- not to gate access, but so Michael has a record of who's using which shared
@@ -1239,7 +1249,7 @@ function showDefList(note){
     else { status=used?('Attempt '+used+' of '+MAX_ATT+' used'):'Not played'; btn='<button class="btn primary" data-act="dplay" data-id="'+id+'">Play</button>'; }
     rows+='<tr><td>D'+defNo(id)+'</td><td>'+contractHtml(h)+'</td><td>'+info+'</td><td>'+status+'</td><td>'+btn+'</td></tr>';
   });
-  var licLine=lic.ok?('Unlocked ('+lic.kind+(lic.daysLeft?', '+lic.daysLeft+' days left':'')+').'):('Defence Challenges 1 and 2 (D1 to D'+defNo(DFREE_MAX)+') are free. Later hands use the same unlock code as Declarer Challenge.');
+  var licLine=xmasOpen()&&!lic.ok?'Christmas gift: every challenge is free until 6 January.':lic.ok?('Unlocked ('+lic.kind+(lic.daysLeft?', '+lic.daysLeft+' days left':'')+').'):('Defence Challenges 1 and 2 (D1 to D'+defNo(DFREE_MAX)+') are free. Later hands use the same unlock code as Declarer Challenge.');
   $('handsTitle').textContent='Defence Challenge';
   $('handsBody').innerHTML=(note?'<p><b>'+esc(note)+'</b></p>':'')+
     '<p>Now you are the defender. You sit East or West and the computer is your partner; declarer plays perfectly, so find the defence that beats the contract. As West you choose the opening lead; dummy goes down after it.</p>'+
@@ -1373,7 +1383,7 @@ function showHome(){
   if(id===null) status='You have played every hand available. New hands will be added soon.';
   else if(!doneList.length) status='Ready when you are. Challenge '+challengeNo(setStart(id))+' is hands '+setRange(setStart(id))+'.';
   else status=doneList.length+' hand'+(doneList.length===1?'':'s')+' completed so far, '+totalPts+' points in total.';
-  $('homeBody').innerHTML='<h2>'+greet+'</h2><p>'+esc(status)+'</p>'+
+  $('homeBody').innerHTML=(xmasOpen()?XMAS_BANNER:'')+'<h2>'+greet+'</h2><p>'+esc(status)+'</p>'+
     '<div id="homePill"></div>'+
     '<div class="futurenote"><span class="muted" style="font-size:13px" id="homeConnNote"></span></div>'+
     '<div class="acts">'+(id!==null?'<button class="btn primary" id="homeContinue">Continue</button>':'')+'<button class="btn" id="homeScores">View my scores</button><button class="btn" id="homeLadder">View the ladder</button></div>'+
@@ -1897,7 +1907,7 @@ function showHands(note){
     else { status=used?('Attempt '+used+' of '+MAX_ATT+' used'):'Not played'; btn='<button class="btn primary" data-act="play" data-id="'+id+'">Play</button>'; }
     rows+='<tr><td>'+id+'</td><td>'+contractHtml(h)+'</td>'+topicTd+'<td>'+status+'</td><td>'+btn+'</td></tr>';
   }
-  var licLine=lic.ok?('Unlocked ('+lic.kind+(lic.daysLeft?', '+lic.daysLeft+' days left':'')+').'):('Hands '+FIRST_ID+' to '+FREE_MAX+' are free. Later hands need an unlock code.');
+  var licLine=xmasOpen()&&!lic.ok?'Christmas gift: every challenge is free until 6 January.':lic.ok?('Unlocked ('+lic.kind+(lic.daysLeft?', '+lic.daysLeft+' days left':'')+').'):('Hands '+FIRST_ID+' to '+FREE_MAX+' are free. Later hands need an unlock code.');
   $('handsBody').innerHTML=(note?'<p><b>'+esc(note)+'</b></p>':'')+'<p class="muted">'+licLine+'</p>'+
     '<table class="tbl"><thead><tr><th>Hand</th><th>Contract</th><th>Technique</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>'+
     '<div class="acts">'+(DEF_ON?'<button class="btn" id="toDef">Defence Challenge</button>':'')+'<button class="btn primary" data-close="ovHands">Close</button></div>';
@@ -1937,6 +1947,8 @@ function showDefIntro(){
   $('ovIntro').classList.add('show');
 }
 function showPay(){
+  var ended=xmasJustEnded()&&!licStatus().ok;
+  $('payTitle').textContent=ended?'Keep playing after Christmas':'Unlock more hands'; $('payXmas').hidden=!ended;
   $('payMsg').textContent=''; $('payCode').value=''; $('joinMsg').textContent='';
   var p=getPlayer(); $('payEmail').value=p?p.email:''; $('joinEmail').value=p?p.email:''; $('joinName').value=p?p.name:'';
   el.menu.classList.remove('open');
